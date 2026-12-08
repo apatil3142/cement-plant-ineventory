@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cement-erp-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cement_erp}
+      POSTGRES_USER: ${POSTGRES_USER:-cement_erp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cement_erp_dev}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cement_erp} -d ${POSTGRES_DB:-cement_erp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    profiles: ["full"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cement-erp-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-cement_erp}
+      DB_USERNAME: ${POSTGRES_USER:-cement_erp}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-cement_erp_dev}
+      JWT_SECRET: ${JWT_SECRET:-replace-this-with-a-secure-256-bit-base64-encoded-secret-in-prod-123456}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    profiles: ["full"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cement-erp-frontend
+    depends_on:
+      - backend
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8088:80"
+
+volumes:
+  postgres_data:

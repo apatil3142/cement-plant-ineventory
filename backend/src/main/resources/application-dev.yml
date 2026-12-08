@@ -1,0 +1,8 @@
+spring:
+  jpa:
+    show-sql: false
+
+app:
+  bootstrap:
+    admin:
+      enabled: true
